@@ -1,0 +1,7 @@
+{
+  "key.viewrecorder.toggle": "Start / stop recording",
+  "key.categories.viewrecorder": "View Recorder",
+  "viewrecorder.started": "Recording started (%s fps, %s)",
+  "viewrecorder.stopped": "Recording stopped: %s frames written, %s dropped",
+  "viewrecorder.error": "Recording failed: %s"
+}

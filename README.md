@@ -42,9 +42,11 @@ the disk cannot keep up, the newest frames are dropped and counted in
 
 ## Layout
 
-- `1.20.1-forge/` - the Forge 1.20.1 variant (ForgeGradle 6.0.54, Forge 47.4.20,
+- `1.12.2-forge/` - the Forge 1.12.2 variant (ForgeGradle 2.3, Forge 14.23.5.2847,
+  stable_39 mappings, Gradle 4.10.3, Java 8). This is the variant the user asked for.
+- `1.20.1-forge/` - the earlier Forge 1.20.1 variant (ForgeGradle 6.0.54, Forge 47.4.20,
   official mappings, Gradle 8.14.5, Java 17, MixinGradle 0.7.38).
-- `.github/workflows/build.yml` - CI builds the variant on GitHub Actions.
+- `.github/workflows/build.yml` - CI builds both variants on GitHub Actions.
 - `tools/frames_to_mp4.py` - frame sequence to MP4.
 
 ## Building

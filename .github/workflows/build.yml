@@ -14,6 +14,7 @@ jobs:
       matrix:
         include:
           - { variant: 1.20.1-forge, java: '17', gradle: '8.14.5', artifact: viewrecorder-1.20.1-forge }
+          - { variant: 1.12.2-forge, java: '8', gradle: '4.10.3', artifact: viewrecorder-1.12.2-forge }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -47,6 +48,7 @@ jobs:
           ls -la "${{ matrix.variant }}/build/libs"
           test -s "${{ matrix.variant }}/build/libs/${{ matrix.artifact }}-1.0.0.jar"
       - name: Verify mixin config is packaged
+        if: matrix.variant == '1.20.1-forge'
         run: |
           unzip -l "${{ matrix.variant }}/build/libs/${{ matrix.artifact }}-1.0.0.jar" | grep -E "viewrecorder\.mixins\.json|viewrecorder\.refmap\.json"
           unzip -p "${{ matrix.variant }}/build/libs/${{ matrix.artifact }}-1.0.0.jar" META-INF/MANIFEST.MF | grep -i "MixinConfigs"

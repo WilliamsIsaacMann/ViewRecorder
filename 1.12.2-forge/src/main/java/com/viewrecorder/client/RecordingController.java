@@ -39,7 +39,7 @@ public final class RecordingController {
         Minecraft minecraft = Minecraft.getMinecraft();
         RecorderSettings current = settings();
         try {
-            session = RecordingSession.open(current, minecraft.mcDataDir.toPath(),
+            session = RecordingSession.open(current, minecraft.gameDir.toPath(),
                     minecraft.getFramebuffer().framebufferWidth,
                     minecraft.getFramebuffer().framebufferHeight,
                     System.currentTimeMillis());
@@ -94,7 +94,7 @@ public final class RecordingController {
         RecorderSettings current = settings;
         if (current == null) {
             current = RecorderSettings.load(
-                    new File(Minecraft.getMinecraft().mcDataDir, "config").toPath());
+                    new File(Minecraft.getMinecraft().gameDir, "config").toPath());
             settings = current;
         }
         return current;

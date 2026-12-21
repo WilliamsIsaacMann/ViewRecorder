@@ -3,5 +3,6 @@
   "key.categories.viewrecorder": "View Recorder",
   "viewrecorder.started": "Recording started (%s fps, %s)",
   "viewrecorder.stopped": "Recording stopped: %s frames written, %s dropped",
+  "viewrecorder.loop_found": "Loop found - scene matches the first frame, stopping",
   "viewrecorder.error": "Recording failed: %s"
 }

@@ -13,8 +13,15 @@ numbered frame sequence, so you can turn it into video with ffmpeg.
 - Frames are written to
   `recordings/recording-<timestamp>/frames/000001.jpg` plus `metadata.json` and
   a `frames.csv` timestamp log.
-- Capture happens at the very end of the rendered frame (world, hand, HUD and
-  screen all drawn); frames with an open screen are skipped.
+- By default the capture happens right before the HUD is drawn (world and hand
+  only - no hotbar, crosshair or chat). Set `captureHud` to `true` to record the
+  whole screen instead; frames with an open screen are always skipped.
+- **Loop auto-stop**: the first captured frame is the loop anchor. After a
+  5 second warm-up, every frame is compared to it, and recording stops
+  automatically when the scene has almost returned to the start (97% of
+  thumbnail cells within tolerance). The matching frame is not saved, so the
+  sequence loops cleanly. Tune `loopWarmupSeconds` / `loopMatchPercent`, or set
+  `loopAutoStop` to `false` to disable.
 
 ## Turning frames into video
 
@@ -35,6 +42,10 @@ The MP4 lands in `recordings/exported/`. Requires `ffmpeg`.
 | `jpegQuality` | 0.9 | JPEG quality, 0.1 - 1.0 |
 | `outputDirectory` | `recordings` | relative to the game directory |
 | `queueCapacity` | 4 | frames buffered for the writer thread |
+| `captureHud` | false | record the HUD too (hotbar, crosshair, chat) |
+| `loopAutoStop` | true | stop when the scene matches the first frame |
+| `loopWarmupSeconds` | 5 | seconds before loop matching starts |
+| `loopMatchPercent` | 97.0 | thumbnail-cell match required to stop |
 
 Frames are encoded and written on a background thread with a bounded queue; if
 the disk cannot keep up, the newest frames are dropped and counted in

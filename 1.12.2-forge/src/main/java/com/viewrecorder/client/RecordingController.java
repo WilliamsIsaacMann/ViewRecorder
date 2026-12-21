@@ -3,6 +3,7 @@ package com.viewrecorder.client;
 import com.viewrecorder.core.CaptureClock;
 import com.viewrecorder.core.CapturedFrame;
 import com.viewrecorder.core.FrameWriter;
+import com.viewrecorder.core.LoopMatcher;
 import com.viewrecorder.core.RecorderSettings;
 import com.viewrecorder.core.RecordingSession;
 import net.minecraft.client.Minecraft;
@@ -19,6 +20,11 @@ import java.io.IOException;
  * (inventory, chat, pause...), and the capture clock allows it. Opening a GUI
  * never stops the session; it just stops adding frames, and the numbering stays
  * continuous, so GUI time is excised from the final video.</p>
+ *
+ * <p>Loop detection: the first captured frame becomes the anchor. After the
+ * warm-up, every frame is compared against it; when almost all thumbnail cells
+ * match, the recording stops automatically and the matching frame is NOT saved,
+ * so the last saved frame leads straight back into the first one.</p>
  */
 public final class RecordingController {
     private static final CaptureClock CLOCK = new CaptureClock();
@@ -26,6 +32,8 @@ public final class RecordingController {
 
     private static volatile RecordingSession session;
     private static volatile RecorderSettings settings;
+    private static LoopMatcher matcher = new LoopMatcher();
+    private static long loopStartMillis;
 
     public static void toggle() {
         if (session == null) {
@@ -44,6 +52,8 @@ public final class RecordingController {
                     minecraft.getFramebuffer().framebufferHeight,
                     System.currentTimeMillis());
             CLOCK.reset();
+            matcher = new LoopMatcher();
+            loopStartMillis = System.currentTimeMillis();
             message(new TextComponentTranslation("viewrecorder.started",
                     current.captureFps, current.imageFormat));
         } catch (IOException failure) {
@@ -64,21 +74,44 @@ public final class RecordingController {
                 summary.written(), summary.dropped()));
     }
 
-    /** Called at the end of every rendered frame; cheap when not recording. */
-    public static void onFrameRendered() {
+    /**
+     * Called from the capture hook of the rendered frame.
+     *
+     * @param withHud true at the end of the frame (HUD included), false right
+     *                before the HUD is drawn (world + hand only)
+     */
+    public static void onFrameRendered(boolean withHud) {
         RecordingSession active = session;
         if (active == null) {
+            return;
+        }
+        RecorderSettings current = settings();
+        if (withHud != current.captureHud) {
             return;
         }
         if (Minecraft.getMinecraft().currentScreen != null) {
             return;
         }
-        if (CLOCK.shouldCapture(System.currentTimeMillis(), settings().captureFps)) {
-            CapturedFrame frame = FramebufferGrabber.grab();
-            if (frame != null) {
-                active.submit(frame);
+        if (!CLOCK.shouldCapture(System.currentTimeMillis(), current.captureFps)) {
+            return;
+        }
+        CapturedFrame frame = FramebufferGrabber.grab();
+        if (frame == null) {
+            return;
+        }
+        if (current.loopAutoStop) {
+            int[] thumbnail = LoopMatcher.thumbnail(frame.pixels(), frame.width(), frame.height());
+            if (!matcher.hasAnchor()) {
+                matcher.setAnchor(thumbnail);
+            } else if (System.currentTimeMillis() - loopStartMillis
+                    >= current.loopWarmupSeconds * 1000L
+                    && matcher.matches(thumbnail, current.loopMatchPercent)) {
+                message(new TextComponentTranslation("viewrecorder.loop_found"));
+                stop();
+                return;
             }
         }
+        active.submit(frame);
     }
 
     /** Drains the writer when the game exits; no Minecraft state is touched. */

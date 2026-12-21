@@ -3,6 +3,8 @@ package com.viewrecorder.core;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RecorderSettingsTest {
     @Test
@@ -13,6 +15,10 @@ class RecorderSettingsTest {
         assertEquals(0.9f, settings.jpegQuality, 1.0e-4f);
         assertEquals("recordings", settings.outputDirectory);
         assertEquals(4, settings.queueCapacity);
+        assertFalse(settings.captureHud);
+        assertTrue(settings.loopAutoStop);
+        assertEquals(5, settings.loopWarmupSeconds);
+        assertEquals(97.0, settings.loopMatchPercent, 1.0e-6);
     }
 
     @Test
@@ -23,12 +29,16 @@ class RecorderSettingsTest {
         settings.jpegQuality = 5.0f;
         settings.outputDirectory = "  ";
         settings.queueCapacity = 0;
+        settings.loopWarmupSeconds = -3;
+        settings.loopMatchPercent = 150.0;
         RecorderSettings sane = settings.sanitized();
         assertEquals(120, sane.captureFps);
         assertEquals("jpg", sane.imageFormat);
         assertEquals(1.0f, sane.jpegQuality, 1.0e-4f);
         assertEquals("recordings", sane.outputDirectory);
         assertEquals(1, sane.queueCapacity);
+        assertEquals(0, sane.loopWarmupSeconds);
+        assertEquals(100.0, sane.loopMatchPercent, 1.0e-6);
     }
 
     @Test

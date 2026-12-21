@@ -16,6 +16,14 @@ public final class RecorderSettings {
     public float jpegQuality = 0.9f;
     public String outputDirectory = "recordings";
     public int queueCapacity = 4;
+    /** false = world view without HUD; true = the whole screen including HUD. */
+    public boolean captureHud = false;
+    /** Stop automatically when the scene returns to its first frame. */
+    public boolean loopAutoStop = true;
+    /** Seconds recorded before loop matching starts. */
+    public int loopWarmupSeconds = 5;
+    /** Percentage of thumbnail cells that must match the first frame. */
+    public double loopMatchPercent = 97.0;
 
     /** Clamps hostile or hand-edited values into something the recorder supports. */
     public RecorderSettings sanitized() {
@@ -26,6 +34,10 @@ public final class RecorderSettings {
         result.outputDirectory = (this.outputDirectory == null
                 || this.outputDirectory.trim().isEmpty()) ? "recordings" : this.outputDirectory;
         result.queueCapacity = Math.max(1, Math.min(16, this.queueCapacity));
+        result.captureHud = this.captureHud;
+        result.loopAutoStop = this.loopAutoStop;
+        result.loopWarmupSeconds = Math.max(0, Math.min(120, this.loopWarmupSeconds));
+        result.loopMatchPercent = Math.max(80.0, Math.min(100.0, this.loopMatchPercent));
         return result;
     }
 

@@ -1,0 +1,57 @@
+# View Recorder
+
+A client-side Minecraft 1.20.1 Forge mod that records your in-game view as a
+numbered frame sequence, so you can turn it into video with ffmpeg.
+
+## How it works
+
+- **F9** starts recording, **F9** again stops it.
+- While any GUI screen is open (inventory, chat, pause menu, ...) nothing is
+  captured. The session keeps running and resumes when you close the screen.
+  Frame numbering stays continuous, so GUI time is simply excised from the
+  final video.
+- Frames are written to
+  `recordings/recording-<timestamp>/frames/000001.jpg` plus `metadata.json` and
+  a `frames.csv` timestamp log.
+- Capture happens at the very end of the rendered frame (world, hand, HUD and
+  screen all drawn); frames with an open screen are skipped.
+
+## Turning frames into video
+
+```bash
+python3 tools/frames_to_mp4.py recordings/recording-20261221-180000
+```
+
+The MP4 lands in `recordings/exported/`. Requires `ffmpeg`.
+
+## Configuration
+
+`config/viewrecorder.json` (created on first launch):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `captureFps` | 20 | frames captured per second while recording |
+| `imageFormat` | `jpg` | `jpg` or `png` |
+| `jpegQuality` | 0.9 | JPEG quality, 0.1 - 1.0 |
+| `outputDirectory` | `recordings` | relative to the game directory |
+| `queueCapacity` | 4 | frames buffered for the writer thread |
+
+Frames are encoded and written on a background thread with a bounded queue; if
+the disk cannot keep up, the newest frames are dropped and counted in
+`metadata.json` instead of stalling the game.
+
+## Layout
+
+- `1.20.1-forge/` - the Forge 1.20.1 variant (ForgeGradle 6.0.54, Forge 47.4.20,
+  official mappings, Gradle 8.14.5, Java 17, MixinGradle 0.7.38).
+- `.github/workflows/build.yml` - CI builds the variant on GitHub Actions.
+- `tools/frames_to_mp4.py` - frame sequence to MP4.
+
+## Building
+
+All builds run on GitHub Actions, never locally. Download the jar from the
+workflow artifacts.
+
+## License
+
+MIT

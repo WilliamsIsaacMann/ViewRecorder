@@ -34,6 +34,16 @@ public final class FrameEncoder {
     public static byte[] encode(java.awt.image.BufferedImage image, String format, float quality)
             throws java.io.IOException {
         String normalized = "png".equalsIgnoreCase(format) ? "png" : "jpg";
+        java.awt.image.BufferedImage writable = image;
+        if ("jpg".equals(normalized) && image.getColorModel().hasAlpha()) {
+            // The JPEG writer rejects images with an alpha channel; the framebuffer
+            // is opaque anyway, so drop alpha into a plain RGB image.
+            writable = new java.awt.image.BufferedImage(
+                    image.getWidth(), image.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+            writable.setRGB(0, 0, image.getWidth(), image.getHeight(),
+                    image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()),
+                    0, image.getWidth());
+        }
         java.util.Iterator<javax.imageio.ImageWriter> writers =
                 javax.imageio.ImageIO.getImageWritersByFormatName(normalized);
         if (!writers.hasNext()) {
@@ -49,7 +59,7 @@ public final class FrameEncoder {
         try (javax.imageio.stream.ImageOutputStream output =
                      javax.imageio.ImageIO.createImageOutputStream(bytes)) {
             writer.setOutput(output);
-            writer.write(null, new javax.imageio.IIOImage(image, null, null), params);
+            writer.write(null, new javax.imageio.IIOImage(writable, null, null), params);
         } finally {
             writer.dispose();
         }

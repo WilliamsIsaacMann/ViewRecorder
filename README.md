@@ -17,10 +17,13 @@ numbered frame sequence, so you can turn it into video with ffmpeg.
   only - no hotbar, crosshair or chat). Set `captureHud` to `true` to record the
   whole screen instead; frames with an open screen are always skipped.
 - **Loop auto-stop**: the first captured frame is the loop anchor. After a
-  5 second warm-up, every frame is compared to it, and recording stops
-  automatically when the scene has almost returned to the start (97% of
-  thumbnail cells within tolerance). The matching frame is not saved, so the
-  sequence loops cleanly. Tune `loopWarmupSeconds` / `loopMatchPercent`, or set
+  5 second warm-up the mod keeps recording until a frame both matches the anchor
+  (>= 99% of thumbnail cells within 8 brightness levels) and differs from it by
+  at most 1.5x one ordinary frame step - the step size is learned from the
+  recording itself, so a slowly drifting scene cannot trigger an early stop.
+  A live action-bar line shows the current match percentage. The matching frame
+  is not saved, so the sequence loops cleanly. Tune `loopWarmupSeconds`,
+  `loopMatchPercent`, `loopCellTolerance`, `loopMatchRatio`, or set
   `loopAutoStop` to `false` to disable.
 
 ## Turning frames into video
@@ -45,7 +48,9 @@ The MP4 lands in `recordings/exported/`. Requires `ffmpeg`.
 | `captureHud` | false | record the HUD too (hotbar, crosshair, chat) |
 | `loopAutoStop` | true | stop when the scene matches the first frame |
 | `loopWarmupSeconds` | 5 | seconds before loop matching starts |
-| `loopMatchPercent` | 97.0 | thumbnail-cell match required to stop |
+| `loopMatchPercent` | 99.0 | thumbnail-cell match required to stop |
+| `loopCellTolerance` | 8 | brightness difference treated as a matching cell |
+| `loopMatchRatio` | 1.5 | allowed anchor difference in units of one frame step |
 
 Frames are encoded and written on a background thread with a bounded queue; if
 the disk cannot keep up, the newest frames are dropped and counted in

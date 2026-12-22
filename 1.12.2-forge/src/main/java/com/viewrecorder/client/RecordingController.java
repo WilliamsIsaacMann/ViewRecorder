@@ -12,6 +12,7 @@ import net.minecraft.util.text.TextComponentTranslation;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Locale;
 
 /**
  * Owns the recording state machine: idle, recording, and the GUI pause rule.
@@ -21,19 +22,24 @@ import java.io.IOException;
  * never stops the session; it just stops adding frames, and the numbering stays
  * continuous, so GUI time is excised from the final video.</p>
  *
- * <p>Loop detection: the first captured frame becomes the anchor. After the
- * warm-up, every frame is compared against it; when almost all thumbnail cells
- * match, the recording stops automatically and the matching frame is NOT saved,
- * so the last saved frame leads straight back into the first one.</p>
+ * <p>Loop detection: the first captured frame becomes the anchor, and the mod
+ * keeps recording until a frame is both structurally close to it (configured
+ * percentage within tolerance) and no further from it than roughly one normal
+ * frame step (learned from the recording itself). That prevents the early
+ * false stop a plain similarity check produces on a slowly drifting scene.
+ * The matching frame is not saved, so the sequence loops cleanly.</p>
  */
 public final class RecordingController {
     private static final CaptureClock CLOCK = new CaptureClock();
     private static final long FINISH_TIMEOUT_MILLIS = 5000L;
+    private static final long STATUS_INTERVAL_MILLIS = 1000L;
 
     private static volatile RecordingSession session;
     private static volatile RecorderSettings settings;
     private static LoopMatcher matcher = new LoopMatcher();
     private static long loopStartMillis;
+    private static long lastStatusMillis;
+    private static double bestMatchPercent;
 
     public static void toggle() {
         if (session == null) {
@@ -54,6 +60,8 @@ public final class RecordingController {
             CLOCK.reset();
             matcher = new LoopMatcher();
             loopStartMillis = System.currentTimeMillis();
+            lastStatusMillis = 0L;
+            bestMatchPercent = 0.0;
             message(new TextComponentTranslation("viewrecorder.started",
                     current.captureFps, current.imageFormat));
         } catch (IOException failure) {
@@ -101,17 +109,39 @@ public final class RecordingController {
         }
         if (current.loopAutoStop) {
             int[] thumbnail = LoopMatcher.thumbnail(frame.pixels(), frame.width(), frame.height());
+            matcher.observeMotion(thumbnail);
             if (!matcher.hasAnchor()) {
                 matcher.setAnchor(thumbnail);
             } else if (System.currentTimeMillis() - loopStartMillis
-                    >= current.loopWarmupSeconds * 1000L
-                    && matcher.matches(thumbnail, current.loopMatchPercent)) {
-                message(new TextComponentTranslation("viewrecorder.loop_found"));
-                stop();
-                return;
+                    >= current.loopWarmupSeconds * 1000L) {
+                LoopMatcher.Match match = matcher.evaluate(thumbnail,
+                        current.loopMatchPercent, current.loopCellTolerance, current.loopMatchRatio);
+                bestMatchPercent = Math.max(bestMatchPercent, match.percent());
+                showStatus(match);
+                if (match.matched()) {
+                    message(new TextComponentTranslation("viewrecorder.loop_found"));
+                    stop();
+                    return;
+                }
             }
         }
         active.submit(frame);
+    }
+
+    private static void showStatus(LoopMatcher.Match match) {
+        long now = System.currentTimeMillis();
+        if (now - lastStatusMillis < STATUS_INTERVAL_MILLIS) {
+            return;
+        }
+        lastStatusMillis = now;
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft.player != null) {
+            minecraft.player.sendStatusMessage(new TextComponentTranslation(
+                    "viewrecorder.match_status",
+                    String.format(Locale.ROOT, "%.1f", match.percent()),
+                    String.format(Locale.ROOT, "%.2f", match.meanDiff()),
+                    String.format(Locale.ROOT, "%.2f", match.baseline())), true);
+        }
     }
 
     /** Drains the writer when the game exits; no Minecraft state is touched. */

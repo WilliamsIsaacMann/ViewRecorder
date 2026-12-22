@@ -23,7 +23,11 @@ public final class RecorderSettings {
     /** Seconds recorded before loop matching starts. */
     public int loopWarmupSeconds = 5;
     /** Percentage of thumbnail cells that must match the first frame. */
-    public double loopMatchPercent = 97.0;
+    public double loopMatchPercent = 99.0;
+    /** Brightness tolerance for a thumbnail cell to count as matching. */
+    public int loopCellTolerance = 8;
+    /** Allowed difference from the anchor as a multiple of one ordinary frame step. */
+    public double loopMatchRatio = 1.5;
 
     /** Clamps hostile or hand-edited values into something the recorder supports. */
     public RecorderSettings sanitized() {
@@ -37,7 +41,9 @@ public final class RecorderSettings {
         result.captureHud = this.captureHud;
         result.loopAutoStop = this.loopAutoStop;
         result.loopWarmupSeconds = Math.max(0, Math.min(120, this.loopWarmupSeconds));
-        result.loopMatchPercent = Math.max(80.0, Math.min(100.0, this.loopMatchPercent));
+        result.loopMatchPercent = Math.max(50.0, Math.min(100.0, this.loopMatchPercent));
+        result.loopCellTolerance = Math.max(1, Math.min(64, this.loopCellTolerance));
+        result.loopMatchRatio = Math.max(1.0, Math.min(10.0, this.loopMatchRatio));
         return result;
     }
 

@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LoopMatcherTest {
+    private static final int CELLS = LoopMatcher.COLUMNS * LoopMatcher.ROWS;
+
     private static int[] solid(int width, int height, int argb) {
         int[] pixels = new int[width * height];
         for (int i = 0; i < pixels.length; i++) {
@@ -15,10 +17,18 @@ class LoopMatcherTest {
         return pixels;
     }
 
+    private static int[] filled(int value) {
+        int[] cells = new int[CELLS];
+        for (int i = 0; i < cells.length; i++) {
+            cells[i] = value;
+        }
+        return cells;
+    }
+
     @Test
     void thumbnailOfARedFrameIsRedLumaEverywhere() {
         int[] thumb = LoopMatcher.thumbnail(solid(100, 60, 0xFFFF0000), 100, 60);
-        assertEquals(LoopMatcher.COLUMNS * LoopMatcher.ROWS, thumb.length);
+        assertEquals(CELLS, thumb.length);
         for (int value : thumb) {
             assertEquals(76, value);
         }
@@ -26,8 +36,8 @@ class LoopMatcherTest {
 
     @Test
     void thumbnailOfHalfBlackHalfWhiteSplitsColumns() {
-        int width = 64;
-        int height = 36;
+        int width = 96;
+        int height = 54;
         int[] pixels = new int[width * height];
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
@@ -40,45 +50,58 @@ class LoopMatcherTest {
     }
 
     @Test
-    void identicalFramesMatchAtOneHundredPercent() {
-        LoopMatcher matcher = new LoopMatcher();
-        int[] thumb = LoopMatcher.thumbnail(solid(80, 45, 0xFF336699), 80, 45);
-        assertFalse(matcher.hasAnchor());
-        assertFalse(matcher.matches(thumb, 97.0));
-        matcher.setAnchor(thumb);
-        assertTrue(matcher.hasAnchor());
-        assertEquals(100.0, matcher.matchPercent(thumb), 1.0e-6);
-        assertTrue(matcher.matches(thumb, 97.0));
+    void meanAndPercentAreExactOnIdenticalCells() {
+        int[] a = filled(100);
+        int[] b = filled(100);
+        assertEquals(0.0, LoopMatcher.meanDiff(a, b), 1.0e-9);
+        assertEquals(100.0, LoopMatcher.percentWithin(a, b, 8), 1.0e-9);
     }
 
     @Test
-    void partiallyChangedFrameScoresProportionally() {
+    void learnsTheFrameToFrameMotion() {
         LoopMatcher matcher = new LoopMatcher();
-        int[] anchor = new int[LoopMatcher.COLUMNS * LoopMatcher.ROWS];
-        matcher.setAnchor(anchor);
-        int[] candidate = new int[anchor.length];
-        int changedCells = anchor.length / 2;
-        for (int i = 0; i < changedCells; i++) {
-            candidate[i] = 255;
-        }
-        double percent = matcher.matchPercent(candidate);
-        assertEquals(50.0, percent, 1.0);
-        assertFalse(matcher.matches(candidate, 97.0));
+        assertFalse(matcher.hasBaseline());
+        matcher.observeMotion(filled(100));
+        assertFalse(matcher.hasBaseline());
+        matcher.observeMotion(filled(105));
+        assertTrue(matcher.hasBaseline());
+        assertEquals(5.0, matcher.motionBaseline(), 1.0e-6);
     }
 
     @Test
-    void smallBrightnessNoiseStillMatches() {
+    void matchesOnlyWhenCloseToTheAnchorAndToOneFrameStep() {
         LoopMatcher matcher = new LoopMatcher();
-        int[] anchor = new int[LoopMatcher.COLUMNS * LoopMatcher.ROWS];
-        for (int i = 0; i < anchor.length; i++) {
-            anchor[i] = 100;
-        }
-        matcher.setAnchor(anchor);
-        int[] candidate = new int[anchor.length];
-        for (int i = 0; i < candidate.length; i++) {
-            candidate[i] = 100 + (i % 5 == 0 ? LoopMatcher.CELL_TOLERANCE : -LoopMatcher.CELL_TOLERANCE);
-        }
-        assertEquals(100.0, matcher.matchPercent(candidate), 1.0e-6);
-        assertTrue(matcher.matches(candidate, 97.0));
+        matcher.setAnchor(filled(100));
+        matcher.observeMotion(filled(100));
+        matcher.observeMotion(filled(105)); // one ordinary step = 5
+
+        LoopMatcher.Match near = matcher.evaluate(filled(103), 99.0, 8, 1.5);
+        assertTrue(near.matched());
+        assertEquals(100.0, near.percent(), 1.0e-9);
+
+        LoopMatcher.Match far = matcher.evaluate(filled(140), 99.0, 8, 1.5);
+        assertFalse(far.matched());
+        assertEquals(0.0, far.percent(), 1.0e-9);
+    }
+
+    @Test
+    void rejectsWhenPercentIsHighButDifferenceExceedsTheRatio() {
+        LoopMatcher matcher = new LoopMatcher();
+        matcher.setAnchor(filled(100));
+        matcher.observeMotion(filled(100));
+        matcher.observeMotion(filled(101)); // one step = 1
+
+        int[] candidate = filled(107); // 7 > 1.5 * 1, but within 8 tolerance
+        LoopMatcher.Match match = matcher.evaluate(candidate, 99.0, 8, 1.5);
+        assertEquals(100.0, match.percent(), 1.0e-9);
+        assertFalse(match.matched());
+    }
+
+    @Test
+    void noMatchWithoutAnchorOrBaseline() {
+        LoopMatcher matcher = new LoopMatcher();
+        assertFalse(matcher.evaluate(filled(100), 99.0, 8, 1.5).matched());
+        matcher.setAnchor(filled(100));
+        assertFalse(matcher.evaluate(filled(100), 99.0, 8, 1.5).matched());
     }
 }

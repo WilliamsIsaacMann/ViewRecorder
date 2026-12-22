@@ -18,7 +18,9 @@ class RecorderSettingsTest {
         assertFalse(settings.captureHud);
         assertTrue(settings.loopAutoStop);
         assertEquals(5, settings.loopWarmupSeconds);
-        assertEquals(97.0, settings.loopMatchPercent, 1.0e-6);
+        assertEquals(99.0, settings.loopMatchPercent, 1.0e-6);
+        assertEquals(8, settings.loopCellTolerance);
+        assertEquals(1.5, settings.loopMatchRatio, 1.0e-6);
     }
 
     @Test
@@ -31,6 +33,8 @@ class RecorderSettingsTest {
         settings.queueCapacity = 0;
         settings.loopWarmupSeconds = -3;
         settings.loopMatchPercent = 150.0;
+        settings.loopCellTolerance = 0;
+        settings.loopMatchRatio = 0.1;
         RecorderSettings sane = settings.sanitized();
         assertEquals(120, sane.captureFps);
         assertEquals("jpg", sane.imageFormat);
@@ -39,6 +43,8 @@ class RecorderSettingsTest {
         assertEquals(1, sane.queueCapacity);
         assertEquals(0, sane.loopWarmupSeconds);
         assertEquals(100.0, sane.loopMatchPercent, 1.0e-6);
+        assertEquals(1, sane.loopCellTolerance);
+        assertEquals(1.0, sane.loopMatchRatio, 1.0e-6);
     }
 
     @Test

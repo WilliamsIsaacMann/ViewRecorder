@@ -2,20 +2,55 @@ package com.viewrecorder.core;
 
 /**
  * Compares frames against the first frame of a recording to find the moment
- * the scene has returned to where it started, so the clip can loop.
+ * the scene has returned to where it started.
  *
- * <p>Frames are reduced to a small grayscale thumbnail (box-averaged), and a
- * candidate matches when almost every cell is within {@link #CELL_TOLERANCE}
- * brightness levels of the anchor. Pure Java so the matching logic is unit
- * tested without launching the game.</p>
+ * <p>Similarity alone is not enough: a slowly drifting scene can look 94%
+ * like its start at almost any moment, so a plain "percent within tolerance"
+ * rule fires far too early. The matcher therefore also learns the typical
+ * frame-to-frame motion of the current recording and only accepts a frame
+ * whose difference from the anchor is comparable to one ordinary frame step
+ * (configurable ratio). Frames are reduced to a grayscale thumbnail first.</p>
  */
 public final class LoopMatcher {
-    public static final int COLUMNS = 64;
-    public static final int ROWS = 36;
-    public static final int CELL_TOLERANCE = 12;
+    public static final int COLUMNS = 96;
+    public static final int ROWS = 54;
+
+    /** Result of comparing one frame against the anchor. */
+    public static final class Match {
+        private final boolean matched;
+        private final double percent;
+        private final double meanDiff;
+        private final double baseline;
+
+        Match(boolean matched, double percent, double meanDiff, double baseline) {
+            this.matched = matched;
+            this.percent = percent;
+            this.meanDiff = meanDiff;
+            this.baseline = baseline;
+        }
+
+        public boolean matched() {
+            return this.matched;
+        }
+
+        public double percent() {
+            return this.percent;
+        }
+
+        public double meanDiff() {
+            return this.meanDiff;
+        }
+
+        public double baseline() {
+            return this.baseline;
+        }
+    }
 
     private final int[] anchor = new int[COLUMNS * ROWS];
     private boolean anchorSet;
+    private int[] previous;
+    private double motionBaseline;
+    private boolean baselineSet;
 
     /** Box-averaged grayscale thumbnail (0..255) of an ARGB frame. */
     public static int[] thumbnail(int[] argb, int width, int height) {
@@ -53,21 +88,58 @@ public final class LoopMatcher {
         return this.anchorSet;
     }
 
-    /** Percentage of cells whose brightness is within tolerance of the anchor. */
-    public double matchPercent(int[] thumbnail) {
-        if (!this.anchorSet) {
-            return 0.0;
+    /** Feeds every captured frame; learns the typical frame-to-frame motion. */
+    public void observeMotion(int[] thumbnail) {
+        if (this.previous != null) {
+            double difference = meanDiff(this.previous, thumbnail);
+            this.motionBaseline = this.baselineSet
+                    ? this.motionBaseline * 0.9 + difference * 0.1
+                    : difference;
+            this.baselineSet = true;
         }
+        this.previous = thumbnail;
+    }
+
+    public boolean hasBaseline() {
+        return this.baselineSet;
+    }
+
+    public double motionBaseline() {
+        return this.motionBaseline;
+    }
+
+    /**
+     * @param requiredPercent minimum percentage of thumbnail cells within tolerance
+     * @param cellTolerance   per-cell brightness difference treated as equal
+     * @param maxRatio        maximum allowed anchor difference as a multiple of
+     *                        one ordinary frame step
+     */
+    public Match evaluate(int[] thumbnail, double requiredPercent, int cellTolerance,
+                          double maxRatio) {
+        double difference = this.anchorSet ? meanDiff(this.anchor, thumbnail) : Double.MAX_VALUE;
+        double percent = this.anchorSet ? percentWithin(this.anchor, thumbnail, cellTolerance) : 0.0;
+        boolean matched = this.anchorSet && this.baselineSet
+                && this.motionBaseline > 0.02
+                && difference <= maxRatio * this.motionBaseline
+                && percent >= requiredPercent;
+        return new Match(matched, percent, difference, this.motionBaseline);
+    }
+
+    public static double meanDiff(int[] a, int[] b) {
+        long total = 0;
+        for (int i = 0; i < a.length; i++) {
+            total += Math.abs(a[i] - b[i]);
+        }
+        return total / (double) a.length;
+    }
+
+    public static double percentWithin(int[] a, int[] b, int tolerance) {
         int matching = 0;
-        for (int i = 0; i < this.anchor.length; i++) {
-            if (Math.abs(this.anchor[i] - thumbnail[i]) <= CELL_TOLERANCE) {
+        for (int i = 0; i < a.length; i++) {
+            if (Math.abs(a[i] - b[i]) <= tolerance) {
                 matching++;
             }
         }
-        return matching * 100.0 / this.anchor.length;
-    }
-
-    public boolean matches(int[] thumbnail, double requiredPercent) {
-        return this.anchorSet && matchPercent(thumbnail) >= requiredPercent;
+        return matching * 100.0 / a.length;
     }
 }
